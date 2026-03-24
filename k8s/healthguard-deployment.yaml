@@ -1,0 +1,158 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: healthguard-swarm
+  namespace: healthguard
+  labels:
+    app: healthguard-swarm
+    version: "1.0.0"
+    component: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: healthguard-swarm
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: healthguard-swarm
+        version: "1.0.0"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "7860"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: healthguard-swarm
+      containers:
+        - name: healthguard-swarm
+          image: devkapil-tech/healthguard-swarm:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 7860
+              name: http
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "7860"
+            - name: WORKERS
+              value: "2"
+            - name: LOG_LEVEL
+              value: "INFO"
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hf-secrets
+                  key: HF_TOKEN
+            - name: TWITTER_BEARER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: healthguard-secrets
+                  key: TWITTER_BEARER_TOKEN
+                  optional: true
+            - name: SLACK_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: healthguard-secrets
+                  key: SLACK_WEBHOOK_URL
+                  optional: true
+            - name: HF_MODELS_MOUNT
+              value: "/mnt/models"
+            - name: HF_DATA_MOUNT
+              value: "/mnt/healthguard-data"
+            - name: HF_WORKSPACE_MOUNT
+              value: "/mnt/healthguard-swarm-workspace"
+          volumeMounts:
+            - name: models-volume
+              mountPath: /mnt/models
+            - name: data-volume
+              mountPath: /mnt/healthguard-data
+            - name: workspace-volume
+              mountPath: /mnt/healthguard-swarm-workspace
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "500m"
+            limits:
+              memory: "8Gi"
+              cpu: "4000m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 7860
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 7860
+            initialDelaySeconds: 30
+            periodSeconds: 10
+      volumes:
+        - name: models-volume
+          emptyDir:
+            medium: ""
+        - name: data-volume
+          persistentVolumeClaim:
+            claimName: healthguard-data-pvc
+        - name: workspace-volume
+          persistentVolumeClaim:
+            claimName: healthguard-workspace-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: healthguard-swarm
+  namespace: healthguard
+  labels:
+    app: healthguard-swarm
+spec:
+  type: ClusterIP
+  selector:
+    app: healthguard-swarm
+  ports:
+    - port: 80
+      targetPort: 7860
+      protocol: TCP
+      name: http
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: healthguard-swarm
+  namespace: healthguard
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: healthguard-data-pvc
+  namespace: healthguard
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 50Gi
+  storageClassName: standard
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: healthguard-workspace-pvc
+  namespace: healthguard
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: standard

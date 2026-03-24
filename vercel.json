@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "api/main.py",
+      "use": "@vercel/python",
+      "config": {
+        "maxLambdaSize": "50mb"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/health",
+      "dest": "api/main.py"
+    },
+    {
+      "src": "/status(.*)",
+      "dest": "api/main.py"
+    },
+    {
+      "src": "/alerts(.*)",
+      "dest": "api/main.py"
+    },
+    {
+      "src": "/outbreaks(.*)",
+      "dest": "api/main.py"
+    },
+    {
+      "src": "/predictions(.*)",
+      "dest": "api/main.py"
+    },
+    {
+      "src": "/analyze(.*)",
+      "dest": "api/main.py"
+    },
+    {
+      "src": "/docs(.*)",
+      "dest": "api/main.py"
+    },
+    {
+      "src": "/openapi.json",
+      "dest": "api/main.py"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "api/main.py"
+    }
+  ],
+  "env": {
+    "PYTHONPATH": ".",
+    "PORT": "3000"
+  }
+}
